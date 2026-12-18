@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,7 +10,11 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4o"}
+DEFAULT_MODELS = (
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+)
+DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -32,10 +36,19 @@ def _num(name: str, default, cast):
 
 @dataclass
 class Config:
-    provider: str = "anthropic"
-    model: str = ""
+    provider: str = "groq"
+    model: str = "llama-3.3-70b-versatile"
     api_key: str = ""
     top_k: int = 5
+    temperature: float = 0.1
+    max_tokens: int = 700
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    index_dir: str = str(ROOT / "data" / "faiss_index")
+    uploads_dir: str = str(ROOT / "data" / "uploads")
+    registry_path: str = str(ROOT / "data" / "document_registry.json")
+    chunk_size: int = 1000
+    chunk_overlap: int = 150
+    available_models: tuple[str, ...] = field(default_factory=lambda: DEFAULT_MODELS)
     min_coverage: float = 0.12
     stale_days: int = 540
     workers: int = 4
@@ -44,19 +57,15 @@ class Config:
 
     @classmethod
     def from_env(cls) -> "Config":
-        a_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-        o_key = os.getenv("OPENAI_API_KEY", "").strip()
-        provider = os.getenv("PROVIDER", "").strip().lower()
-        if not provider:
-            provider = "anthropic" if a_key or not o_key else "openai"
-        if provider not in DEFAULT_MODELS:
-            raise SystemExit("PROVIDER must be 'anthropic' or 'openai'")
-        key = a_key if provider == "anthropic" else o_key
+        key = os.getenv("GROQ_API_KEY", "").strip()
         return cls(
-            provider=provider,
-            model=os.getenv("MODEL", "").strip() or DEFAULT_MODELS[provider],
+            provider="groq",
+            model=os.getenv("GROQ_MODEL", "").strip() or os.getenv("MODEL", "").strip() or DEFAULT_MODELS[0],
             api_key=key,
             top_k=_num("TOP_K", 5, int),
+            temperature=_num("TEMPERATURE", 0.1, float),
+            max_tokens=_num("MAX_OUTPUT_TOKENS", 700, int),
+            embedding_model=os.getenv("EMBEDDING_MODEL", "").strip() or DEFAULT_EMBEDDING_MODEL,
             min_coverage=_num("MIN_COVERAGE", 0.12, float),
             stale_days=_num("STALE_DAYS", 540, int),
             workers=_num("WORKERS", 4, int),

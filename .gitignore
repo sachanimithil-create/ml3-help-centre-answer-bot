@@ -24,6 +24,9 @@ logs/
 # Generated files
 output/
 *.tmp
+data/faiss_index/
+data/uploads/
+document_registry.json
 
 # IDE
 .vscode/
